@@ -1,0 +1,399 @@
+// SAARK Fire Management - database schema.
+//
+// Tenant isolation: every site-owned row carries siteId, and relations between
+// site-owned rows use composite foreign keys (id, siteId). PostgreSQL therefore
+// refuses to link, for example, equipment on one site to a controller on another.
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SiteRole {
+  SAARK_ADMIN
+  CLIENT_VIEWER
+}
+
+enum EquipmentGroupType {
+  HYDRANT
+  SPRINKLER
+  TERRACE_BOOSTER
+  DIESEL
+  OTHER
+}
+
+enum OperatingMode {
+  AUTO
+  MANUAL
+  OFF
+  UNKNOWN
+}
+
+enum RunningFeedback {
+  RUNNING
+  STOPPED
+  UNKNOWN
+}
+
+enum SignalState {
+  ACTIVE
+  INACTIVE
+  UNKNOWN
+  UNSUPPORTED
+}
+
+enum DataQuality {
+  VALID
+  INVALID
+  STALE
+  UNKNOWN
+  UNSUPPORTED
+}
+
+enum MetricType {
+  PRESSURE
+  VOLTAGE
+  OTHER
+}
+
+enum ConnectionState {
+  NEVER_SEEN
+  ONLINE
+  OFFLINE
+}
+
+enum FaultType {
+  PUMP_TRIP
+  POWER_FAULT
+  DIESEL_FAULT
+  COMMUNICATION_LOSS
+  INVALID_SENSOR_READING
+  PRESSURE_FAULT
+}
+
+enum FaultSeverity {
+  WARNING
+  CRITICAL
+}
+
+enum FaultStatus {
+  ACTIVE
+  CLEARED
+}
+
+enum EventType {
+  PUMP_RUNNING
+  PUMP_STOPPED
+  MODE_CHANGED
+  TRIP_REPORTED
+  FAULT_REPORTED
+  FAULT_CLEARED
+  CONTROLLER_CONNECTED
+  CONTROLLER_DISCONNECTED
+}
+
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  sites     Site[]
+}
+
+model User {
+  id              String           @id @default(uuid()) @db.Uuid
+  authProvider    String           @default("local")
+  /// Subject at an external identity provider. Null for the local provider.
+  authProviderUid String?
+  userId          String           @unique
+  displayName     String
+  /// Argon2id hash. Only set for the local provider.
+  passwordHash    String?
+  active          Boolean          @default(true)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  memberships     SiteMembership[]
+  sessions        Session[]
+  auditLogs       AuditLog[]
+
+  @@unique([authProvider, authProviderUid])
+}
+
+/// Server-side session record. A signed token is only accepted while its row
+/// is unexpired and unrevoked, which is what makes logout and revocation real.
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Site {
+  id          String            @id @default(uuid()) @db.Uuid
+  tenantId    String            @db.Uuid
+  name        String
+  location    String?
+  /// IANA zone used for display only. Storage is always UTC.
+  timezone    String            @default("Asia/Kolkata")
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  memberships SiteMembership[]
+  controllers Controller[]
+  groups      EquipmentGroup[]
+  equipment   Equipment[]
+  sensors     SensorPoint[]
+  events      EquipmentEvent[]
+  faults      FaultEvent[]
+
+  @@unique([tenantId, name])
+}
+
+model SiteMembership {
+  id     String   @id @default(uuid()) @db.Uuid
+  userId String   @db.Uuid
+  siteId String   @db.Uuid
+  role   SiteRole @default(CLIENT_VIEWER)
+  active Boolean  @default(true)
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site   Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, siteId])
+  @@index([siteId])
+}
+
+model Controller {
+  id                  String             @id @default(uuid()) @db.Uuid
+  siteId              String             @db.Uuid
+  /// Also the MQTT username, so the broker ACL can pin a device to its topics.
+  hardwareIdentifier  String             @unique
+  name                String
+  /// Selects the payload decoder in src/mqtt/adapters.
+  adapter             String             @default("saark-normalized-v1")
+  isSimulated         Boolean            @default(false)
+  active              Boolean            @default(true)
+  connectionState     ConnectionState    @default(NEVER_SEEN)
+  lastSeenAt          DateTime?          @db.Timestamptz(3)
+  /// Overrides CONTROLLER_STALE_TIMEOUT_SECONDS for this controller.
+  staleTimeoutSeconds Int?
+  createdAt           DateTime           @default(now()) @db.Timestamptz(3)
+  site                Site               @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  equipment           Equipment[]
+  sensors             SensorPoint[]
+  events              EquipmentEvent[]
+  faults              FaultEvent[]
+  processedMessages   ProcessedMessage[]
+
+  @@unique([id, siteId])
+  @@index([siteId])
+}
+
+model EquipmentGroup {
+  id           String             @id @default(uuid()) @db.Uuid
+  siteId       String             @db.Uuid
+  name         String
+  type         EquipmentGroupType
+  displayOrder Int                @default(0)
+  site         Site               @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  equipment    Equipment[]
+  sensors      SensorPoint[]
+
+  @@unique([id, siteId])
+  @@unique([siteId, name])
+}
+
+model Equipment {
+  id                  String              @id @default(uuid()) @db.Uuid
+  siteId              String              @db.Uuid
+  controllerId        String              @db.Uuid
+  groupId             String              @db.Uuid
+  equipmentIdentifier String
+  /// Free-form and configurable: the diesel equipment type is unconfirmed.
+  equipmentType       String
+  displayName         String
+  displayOrder        Int                 @default(0)
+  /// False when the hardware has no trip contact wired for this item.
+  tripSupported       Boolean             @default(true)
+  /// Extra fault signals this item can report (POWER_FAULT, DIESEL_FAULT).
+  supportedFaults     FaultType[]         @default([])
+  site                Site                @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  controller          Controller          @relation(fields: [controllerId, siteId], references: [id, siteId], onDelete: Restrict)
+  group               EquipmentGroup      @relation(fields: [groupId, siteId], references: [id, siteId], onDelete: Restrict)
+  status              EquipmentStatus?
+  faultSignals        FaultSignalStatus[]
+  sensors             SensorPoint[]
+  events              EquipmentEvent[]
+  faults              FaultEvent[]
+
+  @@unique([id, siteId])
+  @@unique([controllerId, equipmentIdentifier])
+  @@index([siteId])
+}
+
+model SensorPoint {
+  id               String             @id @default(uuid()) @db.Uuid
+  siteId           String             @db.Uuid
+  controllerId     String             @db.Uuid
+  groupId          String?            @db.Uuid
+  equipmentId      String?            @db.Uuid
+  sensorIdentifier String
+  metricType       MetricType
+  engineeringUnit  String
+  displayName      String
+  displayOrder     Int                @default(0)
+  /// engineering value = reported value * scaleFactor + scaleOffset
+  scaleFactor      Float              @default(1)
+  scaleOffset      Float              @default(0)
+  /// Physical span of the transducer. Outside it the reading is INVALID.
+  /// This is a sensor property, not an operating limit.
+  spanMin          Float?
+  spanMax          Float?
+  /// Operating limits. Ignored unless limitsApprovedBy is also recorded.
+  lowLimit         Float?
+  highLimit        Float?
+  limitsApprovedBy String?
+  site             Site               @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  controller       Controller         @relation(fields: [controllerId, siteId], references: [id, siteId], onDelete: Restrict)
+  group            EquipmentGroup?    @relation(fields: [groupId, siteId], references: [id, siteId], onDelete: Restrict)
+  equipment        Equipment?         @relation(fields: [equipmentId, siteId], references: [id, siteId], onDelete: Restrict)
+  status           SensorStatus?
+  readings         TelemetryReading[]
+  events           EquipmentEvent[]
+  faults           FaultEvent[]
+
+  @@unique([id, siteId])
+  @@unique([controllerId, sensorIdentifier])
+  @@index([siteId])
+}
+
+/// Last state reported for a piece of equipment. Never rewritten when a
+/// controller goes quiet: staleness is worked out when the row is read.
+model EquipmentStatus {
+  equipmentId     String          @id @db.Uuid
+  operatingMode   OperatingMode   @default(UNKNOWN)
+  runningFeedback RunningFeedback @default(UNKNOWN)
+  tripFeedback    SignalState     @default(UNKNOWN)
+  quality         DataQuality     @default(UNKNOWN)
+  sourceTimestamp DateTime        @db.Timestamptz(3)
+  receivedAt      DateTime        @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
+  equipment       Equipment       @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+}
+
+/// Last reported state of each extra fault signal, so the UI can tell
+/// "reported healthy" apart from "never reported".
+model FaultSignalStatus {
+  equipmentId     String      @db.Uuid
+  faultType       FaultType
+  state           SignalState @default(UNKNOWN)
+  sourceTimestamp DateTime    @db.Timestamptz(3)
+  receivedAt      DateTime    @db.Timestamptz(3)
+  equipment       Equipment   @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@id([equipmentId, faultType])
+}
+
+model SensorStatus {
+  sensorPointId   String      @id @db.Uuid
+  numericValue    Float?
+  quality         DataQuality
+  /// Most recent VALID value, kept for "last known" display.
+  lastValidValue  Float?
+  lastValidAt     DateTime?   @db.Timestamptz(3)
+  sourceTimestamp DateTime    @db.Timestamptz(3)
+  receivedAt      DateTime    @db.Timestamptz(3)
+  sensorPoint     SensorPoint @relation(fields: [sensorPointId], references: [id], onDelete: Cascade)
+}
+
+model TelemetryReading {
+  id              String      @id @default(uuid()) @db.Uuid
+  sensorPointId   String      @db.Uuid
+  numericValue    Float?
+  quality         DataQuality
+  sourceTimestamp DateTime    @db.Timestamptz(3)
+  receivedAt      DateTime    @db.Timestamptz(3)
+  sourceMessageId String
+  sensorPoint     SensorPoint @relation(fields: [sensorPointId], references: [id], onDelete: Restrict)
+
+  @@unique([sensorPointId, sourceMessageId])
+  @@index([sensorPointId, sourceTimestamp])
+  @@index([sourceTimestamp])
+}
+
+model EquipmentEvent {
+  id              String     @id @default(uuid()) @db.Uuid
+  siteId          String     @db.Uuid
+  equipmentId     String?    @db.Uuid
+  /// Set when the event concerns one sensor, such as an invalid reading.
+  sensorPointId   String?    @db.Uuid
+  controllerId    String     @db.Uuid
+  eventType       EventType
+  faultType       FaultType?
+  previousValue   String?
+  currentValue    String?
+  /// Reported in a message that arrived after a newer one had been applied.
+  late            Boolean    @default(false)
+  sourceMessageId String?
+  occurredAt      DateTime   @db.Timestamptz(3)
+  receivedAt      DateTime   @db.Timestamptz(3)
+  site            Site       @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  equipment       Equipment? @relation(fields: [equipmentId, siteId], references: [id, siteId], onDelete: Restrict)
+  sensorPoint     SensorPoint? @relation(fields: [sensorPointId, siteId], references: [id, siteId], onDelete: Restrict)
+  controller      Controller @relation(fields: [controllerId, siteId], references: [id, siteId], onDelete: Restrict)
+
+  @@index([siteId, occurredAt(sort: Desc)])
+  @@index([equipmentId, occurredAt(sort: Desc)])
+}
+
+model FaultEvent {
+  id             String        @id @default(uuid()) @db.Uuid
+  siteId         String        @db.Uuid
+  equipmentId    String?       @db.Uuid
+  sensorPointId  String?       @db.Uuid
+  controllerId   String        @db.Uuid
+  faultType      FaultType
+  severity       FaultSeverity
+  status         FaultStatus   @default(ACTIVE)
+  /// Set while ACTIVE, null once CLEARED. The unique constraint guarantees at
+  /// most one open fault per controller, type and subject.
+  activeKey      String?       @unique
+  occurredAt     DateTime      @db.Timestamptz(3)
+  clearedAt      DateTime?     @db.Timestamptz(3)
+  lastReportedAt DateTime      @db.Timestamptz(3)
+  site           Site          @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  equipment      Equipment?    @relation(fields: [equipmentId, siteId], references: [id, siteId], onDelete: Restrict)
+  sensorPoint    SensorPoint?  @relation(fields: [sensorPointId, siteId], references: [id, siteId], onDelete: Restrict)
+  controller     Controller    @relation(fields: [controllerId, siteId], references: [id, siteId], onDelete: Restrict)
+
+  @@index([siteId, status])
+  @@index([siteId, occurredAt(sort: Desc)])
+}
+
+/// Message ids already applied, for at-least-once MQTT delivery.
+model ProcessedMessage {
+  controllerId String     @db.Uuid
+  messageId    String
+  receivedAt   DateTime   @default(now()) @db.Timestamptz(3)
+  controller   Controller @relation(fields: [controllerId], references: [id], onDelete: Cascade)
+
+  @@id([controllerId, messageId])
+  @@index([receivedAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  action    String
+  metadata  Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}

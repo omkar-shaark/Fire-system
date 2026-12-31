@@ -1,0 +1,6 @@
+* text=auto
+*.sh text eol=lf
+infrastructure/** text eol=lf
+*.ttf binary
+*.png binary
+*.cmd text eol=crlf

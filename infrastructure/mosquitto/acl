@@ -1,0 +1,14 @@
+# The backend may only read. Nothing in this system publishes to a device, and
+# no command topic exists.
+user saark_backend
+topic read saark/v1/+/+/fire/+/telemetry
+topic read saark/v1/+/+/fire/+/events
+topic read saark/v1/+/+/fire/+/heartbeat
+topic read saark/v1/+/+/fire/+/status
+
+# %u is the login name. Each controller logs in with its own hardware
+# identifier and can publish under that identifier only.
+pattern write saark/v1/+/+/fire/%u/telemetry
+pattern write saark/v1/+/+/fire/%u/events
+pattern write saark/v1/+/+/fire/%u/heartbeat
+pattern write saark/v1/+/+/fire/%u/status

@@ -1,0 +1,43 @@
+# Local development: PostgreSQL and Mosquitto only. Run from the project root:
+#   docker compose --env-file .env -f infrastructure/docker-compose.yml up -d
+name: saark-fire-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-saark_fire}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run "node scripts/init-env.mjs" first}
+      POSTGRES_DB: ${POSTGRES_DB:-saark_fire}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    command: ["sh", "/mosquitto/setup/start.sh"]
+    environment:
+      MQTT_USERNAME: ${MQTT_USERNAME:?missing in .env}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?missing in .env}
+      SIMULATOR_CONTROLLER_ID: ${SIMULATOR_CONTROLLER_ID:-FIRE-001}
+      SIMULATOR_MQTT_PASSWORD: ${SIMULATOR_MQTT_PASSWORD:?missing in .env}
+    ports:
+      - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+    volumes:
+      - ./mosquitto/start.sh:/mosquitto/setup/start.sh:ro
+      - ./mosquitto/acl:/mosquitto/setup/acl:ro
+      - ./mosquitto/mosquitto.dev.conf:/mosquitto/setup/mosquitto.conf:ro
+      - mosquitto-data:/mosquitto/data
+
+volumes:
+  postgres-data:
+  mosquitto-data:

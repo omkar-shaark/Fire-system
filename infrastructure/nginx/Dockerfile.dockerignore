@@ -1,0 +1,5 @@
+*
+!frontend
+!infrastructure/nginx
+frontend/build
+frontend/.dart_tool

@@ -1,0 +1,104 @@
+# Production and staging. Run from the project root:
+#   docker compose --env-file .env.production -f infrastructure/docker-compose.prod.yml up -d --build
+name: ${COMPOSE_PROJECT_NAME:-saark-fire}
+
+x-backend-env: &backend-env
+  NODE_ENV: ${NODE_ENV:-production}
+  DATABASE_URL: ${DATABASE_URL:?required}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: ${POSTGRES_DB:?required}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    command: ["sh", "/mosquitto/setup/start.sh"]
+    environment:
+      MQTT_USERNAME: ${MQTT_USERNAME:?required}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?required}
+    ports:
+      - "8883:8883"
+    volumes:
+      - ./mosquitto/start.sh:/mosquitto/setup/start.sh:ro
+      - ./mosquitto/acl:/mosquitto/setup/acl:ro
+      - ./mosquitto/mosquitto.prod.conf:/mosquitto/setup/mosquitto.conf:ro
+      - ${TLS_CERT_DIR:?required}:/mosquitto/certs:ro
+      - mosquitto-data:/mosquitto/data
+    networks: [private, public]
+
+  migrate:
+    build: { context: ../backend, target: migrate }
+    environment: *backend-env
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [private]
+    restart: "no"
+
+  backend:
+    build: { context: ../backend, target: runtime }
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      PORT: 3000
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
+      JWT_SECRET: ${JWT_SECRET:?required}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      TRUST_PROXY_HOPS: 1
+      MQTT_URL: mqtt://mosquitto:1883
+      MQTT_ALLOW_INTERNAL_PLAINTEXT: "true"
+      MQTT_USERNAME: ${MQTT_USERNAME}
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
+      SIMULATION_ENABLED: ${SIMULATION_ENABLED:-false}
+      CONTROLLER_STALE_TIMEOUT_SECONDS: ${CONTROLLER_STALE_TIMEOUT_SECONDS:-60}
+      TELEMETRY_RETENTION_DAYS: ${TELEMETRY_RETENTION_DAYS:-365}
+      SUPPORT_NAME: ${SUPPORT_NAME:-}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      SUPPORT_PHONE: ${SUPPORT_PHONE:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      mosquitto: { condition: service_started }
+    networks: [private]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  web:
+    build: { context: .., dockerfile: infrastructure/nginx/Dockerfile }
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?required}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ${TLS_CERT_DIR}:/etc/nginx/certs:ro
+      - ${ACME_WEBROOT:-./nginx/acme}:/var/www/acme:ro
+    depends_on:
+      backend: { condition: service_healthy }
+    networks: [private, public]
+
+networks:
+  # No route to the internet, and nothing here is reachable from outside.
+  private: { internal: true }
+  public: {}
+
+volumes:
+  postgres-data:
+  mosquitto-data:

@@ -1,0 +1,19 @@
+{
+  "name": "saark-fire-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Development-only MQTT controller simulator",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sim": "node src/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "mqtt": "^5.18.1"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "tenant": { "id": "11111111-1111-4111-8111-111111111111", "name": "SAARK Demo Client" },
+  "site": {
+    "id": "22222222-2222-4222-8222-222222222222",
+    "name": "Mumbai Fire Installation",
+    "location": "Mumbai, Maharashtra",
+    "timezone": "Asia/Kolkata"
+  },
+  "controllers": [
+    { "hardwareIdentifier": "FIRE-001", "name": "Fire Controller 1", "isSimulated": true }
+  ],
+  "groups": [
+    { "name": "Hydrant System", "type": "HYDRANT" },
+    { "name": "Sprinkler System", "type": "SPRINKLER" },
+    { "name": "Terrace Booster System", "type": "TERRACE_BOOSTER" },
+    { "name": "Diesel System", "type": "DIESEL" }
+  ],
+  "equipment": [
+    { "id": "HYD-JP-01", "group": "Hydrant System", "type": "JOCKEY_PUMP", "name": "Hydrant Jockey Pump", "faults": ["POWER_FAULT"] },
+    { "id": "HYD-MP-01", "group": "Hydrant System", "type": "MAIN_PUMP", "name": "Hydrant Pump", "faults": ["POWER_FAULT"] },
+    { "id": "SPR-JP-01", "group": "Sprinkler System", "type": "JOCKEY_PUMP", "name": "Sprinkler Jockey Pump", "faults": ["POWER_FAULT"] },
+    { "id": "SPR-MP-01", "group": "Sprinkler System", "type": "MAIN_PUMP", "name": "Sprinkler Pump", "faults": ["POWER_FAULT"] },
+    { "id": "TER-BP-01", "group": "Terrace Booster System", "type": "BOOSTER_PUMP", "name": "Terrace Booster Pump", "faults": ["POWER_FAULT"] },
+    { "id": "DSL-01", "group": "Diesel System", "type": "DIESEL_EQUIPMENT", "name": "Diesel Equipment", "faults": ["POWER_FAULT", "DIESEL_FAULT"] }
+  ],
+  "sensors": [
+    { "id": "HYD-P-UP", "group": "Hydrant System", "metric": "PRESSURE", "unit": "bar", "name": "Hydrant Upper Zone Pressure" },
+    { "id": "HYD-P-LOW", "group": "Hydrant System", "metric": "PRESSURE", "unit": "bar", "name": "Hydrant Lower Zone Pressure" },
+    { "id": "SPR-P-UP", "group": "Sprinkler System", "metric": "PRESSURE", "unit": "bar", "name": "Sprinkler Upper Zone Pressure" },
+    { "id": "SPR-P-LOW", "group": "Sprinkler System", "metric": "PRESSURE", "unit": "bar", "name": "Sprinkler Lower Zone Pressure" },
+    { "id": "DSL-BAT", "group": "Diesel System", "equipment": "DSL-01", "metric": "VOLTAGE", "unit": "V", "name": "Diesel Battery Voltage" }
+  ]
+}
