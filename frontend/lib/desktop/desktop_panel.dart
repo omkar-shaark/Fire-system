@@ -118,7 +118,14 @@ class _StatusColumn extends StatelessWidget {
               children: [
                 BrandMark(size: 32),
                 SizedBox(width: 12),
-                Text('SAARK Fire', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                Expanded(
+                  child: Text(
+                    'SAARK Fire',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 40),
