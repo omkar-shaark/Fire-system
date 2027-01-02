@@ -54,9 +54,8 @@ class AuthController extends Notifier<AuthState> {
       final profile = UserProfile.fromJson(await _api.get('me'));
       state = SignedIn(profile);
     } on ApiException catch (error) {
-      state = error.isUnauthorized
-          ? SignedOut(expired: wasSignedIn)
-          : AuthUnavailable(error.message);
+      state =
+          error.isUnauthorized ? SignedOut(expired: wasSignedIn) : AuthUnavailable(error.message);
     }
   }
 

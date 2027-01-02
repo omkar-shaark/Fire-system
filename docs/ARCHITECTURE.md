@@ -79,7 +79,7 @@ Each event is a complete dashboard, sent on every change and at least every 5 se
 
 Riverpod holds the session, site and live dashboard. GoRouter handles navigation only; the backend authorizes everything. Groups, equipment and sensors are drawn from the API, so nothing about Mumbai is in the code. Fonts are bundled, so the page loads nothing from other sites.
 
-The interface is one column at phone width (`PhoneFrame`), also on larger screens.
+The interface has three layouts, chosen by window width in `core/theme/layout.dart`: compact (under 700), medium (under 1100) and wide. Colors come only from `core/theme/palette.dart`, which has a dark and a light set; widgets read them through `context.palette`. The hydrant and sprinkler colors are checked for color-blind separation because the charts use them. The theme and the sidebar state are remembered in the browser's local storage. Equipment drawings are painted in `features/equipment/illustrations`, so an impeller can turn while, and only while, valid running feedback arrives.
 
 ## Known limits
 

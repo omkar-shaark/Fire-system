@@ -29,9 +29,10 @@ Json equipmentJson(
   'displayName': name,
   'connectivity': stale ? 'OFFLINE' : 'ONLINE',
   'quality': stale ? 'STALE' : 'VALID',
-  'current': stale
-      ? {'mode': 'UNKNOWN', 'running': 'UNKNOWN', 'trip': 'UNKNOWN'}
-      : {'mode': mode, 'running': running, 'trip': trip},
+  'current':
+      stale
+          ? {'mode': 'UNKNOWN', 'running': 'UNKNOWN', 'trip': 'UNKNOWN'}
+          : {'mode': mode, 'running': running, 'trip': trip},
   'lastKnown': {'mode': mode, 'running': running, 'trip': trip},
   'sourceTimestamp': reportedAt,
   'faultSignals': [
@@ -74,21 +75,22 @@ Json dashboardJson({
   final faults = tripped ? [tripFault] : <Json>[];
   Json pump(String id, String name, {String type = 'MAIN_PUMP'}) =>
       equipmentJson(id, name, type: type, stale: offline);
-  Json pressure(String id, String name, double value) => sensorJson(
-    id,
-    name,
-    offline ? null : value,
-    quality: offline ? 'STALE' : 'VALID',
-  );
-  Json group(String type, String name, List<Json> sensors, List<Json> equipment, [int faults = 0]) =>
-      {
-        'id': type,
-        'type': type,
-        'name': name,
-        'activeFaults': faults,
-        'sensors': sensors,
-        'equipment': equipment,
-      };
+  Json pressure(String id, String name, double value) =>
+      sensorJson(id, name, offline ? null : value, quality: offline ? 'STALE' : 'VALID');
+  Json group(
+    String type,
+    String name,
+    List<Json> sensors,
+    List<Json> equipment, [
+    int faults = 0,
+  ]) => {
+    'id': type,
+    'type': type,
+    'name': name,
+    'activeFaults': faults,
+    'sensors': sensors,
+    'equipment': equipment,
+  };
   return {
     'simulation': simulation,
     'ingestion': {'brokerConnected': true},

@@ -3,15 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/labels.dart';
 import '../../core/network/providers.dart';
-import '../../core/theme/tokens.dart';
-import '../../shared/models/dashboard.dart';
+import '../../core/theme/layout.dart';
+import '../../core/theme/motion.dart';
+import '../../core/theme/palette.dart';
 import '../../shared/models/enums.dart';
 import '../../shared/models/history.dart';
 import '../../shared/models/json.dart';
 import '../../shared/widgets/detail_row.dart';
+import '../../shared/widgets/panel.dart';
 import '../../shared/widgets/state_views.dart';
+import '../../shared/widgets/status_chip.dart';
 import '../dashboard/live_dashboard.dart';
-import 'equipment_symbol.dart';
+import '../history/event_entry.dart';
+import 'equipment_illustration.dart';
 
 final _recentEventsProvider = FutureProvider.autoDispose.family<List<EventRecord>, String>((
   ref,
@@ -29,18 +33,64 @@ final _recentEventsProvider = FutureProvider.autoDispose.family<List<EventRecord
   return readList(json['recentEvents'], EventRecord.fromJson);
 }, retry: (_, _) => null);
 
-Future<void> showEquipmentSheet(BuildContext context, String equipmentId) =>
-    showModalBottomSheet<void>(
+/// From the bottom on phones, and as a panel at the side on larger screens so
+/// that the dashboard stays in view.
+Future<void> showEquipmentSheet(BuildContext context, String equipmentId) {
+  if (AppLayout.of(context).isCompact) {
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: Tokens.surface,
-      constraints: BoxConstraints(
-        maxWidth: Tokens.phoneWidth,
-        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-      ),
+      backgroundColor: context.palette.surface,
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
       builder: (_) => EquipmentSheet(equipmentId: equipmentId),
     );
+  }
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close details',
+    barrierColor: Colors.black45,
+    transitionDuration: Motion.of(context, Motion.quick),
+    transitionBuilder:
+        (_, animation, _, child) => SlideTransition(
+          position: Tween(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
+    pageBuilder:
+        (context, _, _) => Align(
+          alignment: Alignment.centerRight,
+          child: Material(
+            color: context.palette.surface,
+            shape: Border(left: BorderSide(color: context.palette.border)),
+            child: SizedBox(
+              width: 440,
+              height: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
+                    child: PanelTitle(
+                      'Equipment details',
+                      trailing: IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ),
+                  ),
+                  Expanded(child: EquipmentSheet(equipmentId: equipmentId)),
+                ],
+              ),
+            ),
+          ),
+        ),
+  );
+}
 
 /// Everything known about one item. View only, and kept current while open.
 class EquipmentSheet extends ConsumerWidget {
@@ -60,6 +110,12 @@ class EquipmentSheet extends ConsumerWidget {
       );
     }
     final events = ref.watch(_recentEventsProvider(equipmentId));
+    final p = context.palette;
+    final state = equipmentState(equipment, p);
+    final type =
+        view!.groups
+            .firstWhere((group) => group.equipment.any((item) => item.id == equipmentId))
+            .type;
     final current = equipment.current;
     final last = equipment.lastKnown;
     return SingleChildScrollView(
@@ -68,52 +124,45 @@ class EquipmentSheet extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          LayoutBuilder(
+            builder:
+                (context, box) => EquipmentIllustration(
+                  equipment: equipment,
+                  color: p.system(type),
+                  width: box.maxWidth,
+                  height: 196,
+                ),
+          ),
+          const SizedBox(height: 16),
           Row(
             children: [
-              EquipmentSymbol(equipment: equipment, size: 64),
-              const SizedBox(width: 16),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      equipment.name,
-                      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
-                    ),
-                    Text(
-                      runningLabel(current.running),
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: runningColor(current.running),
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  equipment.name,
+                  style: const TextStyle(fontSize: 20, height: 1.3, fontWeight: FontWeight.w600),
                 ),
               ),
+              const SizedBox(width: 12),
+              StatusChip(label: state.label, color: state.color, icon: state.icon),
             ],
           ),
           const SizedBox(height: 14),
           DetailRow('Mode', modeLabel(current.mode)),
-          DetailRow(
-            'Trip',
-            switch (current.trip) {
-              _ when equipment.hasOpenTrip && current.trip != SignalState.active =>
-                'Reported, not confirmed',
-              SignalState.active => 'Tripped',
-              SignalState.inactive => 'No trip',
-              SignalState.unsupported => 'Not supported',
-              SignalState.unknown => 'Unknown',
-            },
-            color: equipment.hasOpenTrip ? Tokens.fault : null,
-          ),
+          DetailRow('Trip', switch (current.trip) {
+            _ when equipment.hasOpenTrip && current.trip != SignalState.active =>
+              'Reported, not confirmed',
+            SignalState.active => 'Tripped',
+            SignalState.inactive => 'No trip',
+            SignalState.unsupported => 'Not supported',
+            SignalState.unknown => 'Unknown',
+          }, color: equipment.hasOpenTrip ? context.palette.criticalText : null),
           for (final signal in equipment.faultSignals)
             DetailRow(
               faultLabel(signal.type),
               signalLabel(signal.state),
-              color: signal.state == SignalState.active ? Tokens.fault : null,
+              color: signal.state == SignalState.active ? context.palette.criticalText : null,
             ),
-          for (final sensor in view!.allSensors)
+          for (final sensor in view.allSensors)
             if (sensor.equipmentId == equipmentId)
               DetailRow(
                 sensor.name,
@@ -135,21 +184,20 @@ class EquipmentSheet extends ConsumerWidget {
           switch (events) {
             AsyncValue(hasError: true, :final error) => Text(
               '$error',
-              style: const TextStyle(color: Tokens.textSecondary),
+              style: TextStyle(color: context.palette.textSecondary),
             ),
-            AsyncValue(hasValue: true, :final value?) when value.isEmpty => const Text(
+            AsyncValue(hasValue: true, :final value?) when value.isEmpty => Text(
               'No events yet.',
-              style: TextStyle(color: Tokens.textSecondary),
+              style: TextStyle(color: context.palette.textSecondary),
             ),
             AsyncValue(hasValue: true, :final value?) => Column(
               children: [
-                for (final event in value.take(5))
-                  DetailRow(
-                    [
-                      eventLabel(event.type),
-                      if (eventDetail(event) case final detail?) detail,
-                    ].join(': '),
-                    clock.format(event.occurredAt, 'd MMM, HH:mm'),
+                for (final (index, event) in value.take(5).indexed)
+                  EventEntry(
+                    event: event,
+                    time: clock.format(event.occurredAt, 'd MMM, HH:mm'),
+                    first: index == 0,
+                    last: index == value.take(5).length - 1,
                   ),
               ],
             ),

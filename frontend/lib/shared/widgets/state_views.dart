@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/tokens.dart';
+import '../../core/theme/palette.dart';
 
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key, this.label = 'Loading'});
@@ -51,7 +51,7 @@ class MessageView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 36, color: Tokens.textSecondary),
+            Icon(icon, size: 36, color: context.palette.textSecondary),
             const SizedBox(height: 12),
             Text(
               title,
@@ -63,7 +63,7 @@ class MessageView extends StatelessWidget {
               Text(
                 detail!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Tokens.textSecondary),
+                style: TextStyle(color: context.palette.textSecondary),
               ),
             ],
             if (onRetry != null) ...[

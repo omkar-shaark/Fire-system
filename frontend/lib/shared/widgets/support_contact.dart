@@ -12,15 +12,9 @@ class SupportContact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = info?.supportName ?? '';
-    final details = [
-      info?.email ?? '',
-      info?.phone ?? '',
-    ].where((detail) => detail.isNotEmpty);
+    final details = [info?.email ?? '', info?.phone ?? ''].where((detail) => detail.isNotEmpty);
     return SelectableText(
-      [
-        'Contact your ${name.isEmpty ? 'SAARK administrator' : name}',
-        ...details,
-      ].join('\n'),
+      ['Contact your ${name.isEmpty ? 'SAARK administrator' : name}', ...details].join('\n'),
       style: const TextStyle(height: 1.5),
     );
   }

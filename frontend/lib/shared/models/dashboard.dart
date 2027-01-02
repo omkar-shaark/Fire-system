@@ -20,16 +20,23 @@ class EquipmentState {
 }
 
 class ActiveFault {
-  const ActiveFault({required this.id, required this.type, required this.occurredAt});
+  const ActiveFault({
+    required this.id,
+    required this.type,
+    required this.critical,
+    required this.occurredAt,
+  });
 
   factory ActiveFault.fromJson(Json json) => ActiveFault(
     id: json['id'] as String,
     type: readEnum(FaultType.values, json['faultType'], FaultType.other),
+    critical: json['severity'] != 'WARNING',
     occurredAt: readTime(json['occurredAt']),
   );
 
   final String id;
   final FaultType type;
+  final bool critical;
   final DateTime? occurredAt;
 }
 
@@ -71,9 +78,8 @@ class Equipment {
     connectivity: readEnum(Connectivity.values, json['connectivity'], Connectivity.unknown),
     quality: readEnum(DataQuality.values, json['quality'], DataQuality.unknown),
     current: EquipmentState.fromJson(json['current'] as Json? ?? const {}),
-    lastKnown: json['lastKnown'] is Json
-        ? EquipmentState.fromJson(json['lastKnown'] as Json)
-        : null,
+    lastKnown:
+        json['lastKnown'] is Json ? EquipmentState.fromJson(json['lastKnown'] as Json) : null,
     sourceTimestamp: readTime(json['sourceTimestamp']),
     faultSignals: readList(json['faultSignals'], FaultSignal.fromJson),
     activeFaults: readList(json['activeFaults'], ActiveFault.fromJson),
@@ -120,15 +126,12 @@ class Equipment {
     connectivity: Connectivity.unknown,
     quality: lastKnown == null ? DataQuality.unknown : DataQuality.stale,
     current: EquipmentState(
-      trip: current.trip == SignalState.unsupported
-          ? SignalState.unsupported
-          : SignalState.unknown,
+      trip: current.trip == SignalState.unsupported ? SignalState.unsupported : SignalState.unknown,
     ),
     lastKnown: lastKnown,
     sourceTimestamp: sourceTimestamp,
     faultSignals: [
-      for (final signal in faultSignals)
-        FaultSignal(type: signal.type, state: SignalState.unknown),
+      for (final signal in faultSignals) FaultSignal(type: signal.type, state: SignalState.unknown),
     ],
     activeFaults: activeFaults,
   );
@@ -220,11 +223,7 @@ class EquipmentGroup {
 }
 
 class ControllerInfo {
-  const ControllerInfo({
-    required this.name,
-    required this.connectivity,
-    required this.lastSeenAt,
-  });
+  const ControllerInfo({required this.name, required this.connectivity, required this.lastSeenAt});
 
   factory ControllerInfo.fromJson(Json json) => ControllerInfo(
     name: json['name'] as String? ?? '',
@@ -239,6 +238,7 @@ class ControllerInfo {
 
 class Dashboard {
   const Dashboard({
+    required this.serverTime,
     required this.simulation,
     required this.brokerConnected,
     required this.controllers,
@@ -253,6 +253,7 @@ class Dashboard {
   factory Dashboard.fromJson(Json json) {
     final summary = json['summary'] as Json? ?? const {};
     return Dashboard(
+      serverTime: readTime(json['serverTime']),
       simulation: json['simulation'] == true,
       brokerConnected: (json['ingestion'] as Json?)?['brokerConnected'] == true,
       controllers: readList(json['controllers'], ControllerInfo.fromJson),
@@ -265,6 +266,8 @@ class Dashboard {
     );
   }
 
+  /// When the server put this snapshot together.
+  final DateTime? serverTime;
   final bool simulation;
   final bool brokerConnected;
   final List<ControllerInfo> controllers;
@@ -299,6 +302,7 @@ class Dashboard {
   /// The same dashboard with every claim about "now" withdrawn. Used when this
   /// browser has been out of contact with the server for too long.
   Dashboard asUnverified() => Dashboard(
+    serverTime: serverTime,
     simulation: simulation,
     brokerConnected: brokerConnected,
     controllers: [

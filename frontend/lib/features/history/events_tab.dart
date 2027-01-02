@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/labels.dart';
 import '../../core/network/providers.dart';
-import '../../core/theme/tokens.dart';
+import '../../core/theme/palette.dart';
 import '../../shared/models/dashboard.dart';
 import '../../shared/models/enums.dart';
 import '../../shared/models/history.dart';
@@ -16,6 +16,7 @@ import '../../shared/widgets/panel.dart';
 import '../../shared/widgets/state_views.dart';
 import '../auth/auth_controller.dart';
 import '../dashboard/live_dashboard.dart';
+import 'event_entry.dart';
 
 typedef _Query = ({String? equipmentId, EventType? type, DateTimeRange? range, int page});
 
@@ -26,19 +27,22 @@ final _eventsProvider = FutureProvider.autoDispose.family<PageOf<EventRecord>, _
   final site = ref.watch(currentSiteProvider);
   final clock = ref.watch(siteClockProvider);
   final range = query.range;
-  final json = await ref.watch(apiClientProvider).get(
-    'sites/${site!.id}/events',
-    query: {
-      'equipmentId': query.equipmentId,
-      'type': query.type == null ? null : wireName(query.type!),
-      'from': range == null ? null : clock.startOfDay(range.start).toIso8601String(),
-      // The chosen end day is included in full.
-      'to': range == null
-          ? null
-          : clock.startOfDay(range.end).add(const Duration(days: 1)).toIso8601String(),
-      'page': '${query.page}',
-    },
-  );
+  final json = await ref
+      .watch(apiClientProvider)
+      .get(
+        'sites/${site!.id}/events',
+        query: {
+          'equipmentId': query.equipmentId,
+          'type': query.type == null ? null : wireName(query.type!),
+          'from': range == null ? null : clock.startOfDay(range.start).toIso8601String(),
+          // The chosen end day is included in full.
+          'to':
+              range == null
+                  ? null
+                  : clock.startOfDay(range.end).add(const Duration(days: 1)).toIso8601String(),
+          'page': '${query.page}',
+        },
+      );
   return PageOf.fromJson(json, EventRecord.fromJson);
 }, retry: (_, _) => null);
 
@@ -69,30 +73,9 @@ class _EventsTabState extends ConsumerState<EventsTab> {
     final result = ref.watch(_eventsProvider(query));
     return PageBody(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: DateRangeFilter(
-              range: _range,
-              today: clock.toSite(DateTime.now()),
-              onChanged: (range) => _filter(() => _range = range),
-            ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Refresh',
-              onPressed: () => ref.invalidate(_eventsProvider(query)),
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: FilterDropdown<String>(
+        FilterBar(
+          filters: [
+            FilterDropdown<String>(
               label: 'Equipment',
               allLabel: 'All equipment',
               value: _equipmentId,
@@ -102,10 +85,7 @@ class _EventsTabState extends ConsumerState<EventsTab> {
               },
               onChanged: (id) => _filter(() => _equipmentId = id),
             ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilterDropdown<EventType>(
+            FilterDropdown<EventType>(
               label: 'Event',
               allLabel: 'All events',
               value: _type,
@@ -115,8 +95,17 @@ class _EventsTabState extends ConsumerState<EventsTab> {
               },
               onChanged: (type) => _filter(() => _type = type),
             ),
-            ),
           ],
+          leading: DateRangeFilter(
+            range: _range,
+            today: clock.toSite(DateTime.now()),
+            onChanged: (range) => _filter(() => _range = range),
+          ),
+          trailing: IconButton(
+            tooltip: 'Refresh',
+            onPressed: () => ref.invalidate(_eventsProvider(query)),
+            icon: const Icon(Icons.refresh),
+          ),
         ),
         const SizedBox(height: 16),
         switch (result) {
@@ -132,7 +121,7 @@ class _EventsTabState extends ConsumerState<EventsTab> {
             children: [
               Panel(
                 padding: EdgeInsets.zero,
-                child: _Timeline(events: value.items, clock: clock),
+                child: EventTimeline(events: value.items, clock: clock),
               ),
               const SizedBox(height: 8),
               Pager(
@@ -151,8 +140,8 @@ class _EventsTabState extends ConsumerState<EventsTab> {
 }
 
 /// Events on a line through time, under a heading for each day.
-class _Timeline extends StatelessWidget {
-  const _Timeline({required this.events, required this.clock});
+class EventTimeline extends StatelessWidget {
+  const EventTimeline({super.key, required this.events, required this.clock});
 
   final List<EventRecord> events;
   final SiteClock clock;
@@ -167,102 +156,21 @@ class _Timeline extends StatelessWidget {
         for (final (index, event) in events.indexed) ...[
           if (starts(index))
             Container(
-              color: Tokens.surfaceSecondary,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              color: context.palette.surfaceSecondary,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: Text(day(event), style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
-          _EventRow(
-            event: event,
-            clock: clock,
-            first: starts(index),
-            last: index == events.length - 1 || starts(index + 1),
+          Padding(
+            padding: const EdgeInsets.only(left: 20, right: 12),
+            child: EventEntry(
+              event: event,
+              time: clock.format(event.occurredAt, 'HH:mm:ss'),
+              first: starts(index),
+              last: index == events.length - 1 || starts(index + 1),
+            ),
           ),
         ],
       ],
-    );
-  }
-}
-
-class _EventRow extends StatelessWidget {
-  const _EventRow({
-    required this.event,
-    required this.clock,
-    required this.first,
-    required this.last,
-  });
-
-  final EventRecord event;
-  final SiteClock clock;
-  final bool first;
-  final bool last;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, color) = eventStyle(event.type);
-    final detail = eventDetail(event);
-    Widget rail(bool hidden) => Expanded(
-      child: Container(width: 2, color: hidden ? Colors.transparent : Tokens.border),
-    );
-    return IntrinsicHeight(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: 74,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  clock.format(event.occurredAt, 'HH:mm:ss'),
-                  style: const TextStyle(
-                    color: Tokens.textSecondary,
-                    fontSize: 15,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(
-              width: 34,
-              child: Column(
-                children: [
-                  rail(first),
-                  Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: color.withValues(alpha: 0.15),
-                    ),
-                    child: Icon(icon, color: color, size: 20),
-                  ),
-                  rail(last),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      eventLabel(event.type),
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-                    ),
-                    Text(
-                      [event.source, if (detail != null) detail].join(': '),
-                      style: const TextStyle(color: Tokens.textSecondary, fontSize: 14),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

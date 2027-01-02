@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/theme/tokens.dart';
+import '../../core/theme/palette.dart';
 
 /// Opens the range picker. Dates are calendar days at the site.
 Future<DateTimeRange?> pickDateRange(
@@ -13,12 +13,13 @@ Future<DateTimeRange?> pickDateRange(
   firstDate: DateTime(today.year - 1, today.month, today.day + 1),
   lastDate: DateTime(today.year, today.month, today.day),
   initialDateRange: current,
-  builder: (context, child) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 440, maxHeight: 640),
-      child: child,
-    ),
-  ),
+  builder:
+      (context, child) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440, maxHeight: 640),
+          child: child,
+        ),
+      ),
 );
 
 String formatRange(DateTimeRange range) {
@@ -55,7 +56,7 @@ class DateRangeFilter extends StatelessWidget {
         IconButton(
           tooltip: 'Clear dates',
           onPressed: () => onChanged(null),
-          icon: const Icon(Icons.close, size: 18, color: Tokens.textSecondary),
+          icon: Icon(Icons.close, size: 18, color: context.palette.textSecondary),
         ),
     ],
   );

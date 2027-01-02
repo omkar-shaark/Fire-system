@@ -27,12 +27,12 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   fonts:
-    - family: Barlow
+    - family: Inter
       fonts:
-        - asset: assets/fonts/Barlow_400Regular.ttf
-        - asset: assets/fonts/Barlow_500Medium.ttf
+        - asset: assets/fonts/Inter_400Regular.ttf
+        - asset: assets/fonts/Inter_500Medium.ttf
           weight: 500
-        - asset: assets/fonts/Barlow_600SemiBold.ttf
+        - asset: assets/fonts/Inter_600SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Barlow_700Bold.ttf
+        - asset: assets/fonts/Inter_700Bold.ttf
           weight: 700

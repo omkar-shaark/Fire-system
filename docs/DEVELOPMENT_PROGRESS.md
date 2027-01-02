@@ -1,5 +1,13 @@
 # Development progress
 
+## 1 January 2027: dashboard redesign
+
+Collapsible sidebar, icon rail or bottom bar by screen size; dark and light themes; a system overview with the reported severity of each fault; four system panels with equipment drawings and instrument scales; an interactive pressure chart; an activity timeline; equipment details in a side panel. This replaces the phone interface below. The backend, database and API are unchanged.
+
+- **Verified:** `flutter analyze` (only deprecation notices from the Flutter SDK), `flutter test`, a production web build, and the pages in Chrome from 390 to 1920 pixels wide with normal, running, tripped, missing-battery and offline simulator data.
+- **Not verified:** other browsers, real phones and screen readers.
+- **Not shown:** gauges and normal ranges, because the API does not send approved limits; the severity of past events, because the events API does not send it.
+
 ## 31 December 2026: simple phone interface
 
 One overall status, plain rows for each system, a details sheet, and four buttons at the bottom. This replaces the two earlier designs.
@@ -26,7 +34,6 @@ The first version was compiled on the project PC with Flutter 3.50.1, so the "ne
 
 ### Not verified
 
-- **The Flutter app has never been compiled, analyzed, tested or viewed.** Flutter could not be installed in the build workspace. The code passed a syntax check only. Expect some fixes on the first run of `scripts/check-frontend.cmd`.
 - Docker images have not been built and containers have not been started.
 - Tests used the Aedes broker in place of Mosquitto, so Mosquitto's configuration, access rules, TLS and queueing are untested.
 - Nginx configuration has not been loaded.

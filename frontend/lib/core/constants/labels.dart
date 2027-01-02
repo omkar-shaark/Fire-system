@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../shared/models/enums.dart';
 import '../../shared/models/history.dart';
-import '../theme/tokens.dart';
+import '../theme/palette.dart';
 
 /// Shown wherever a measurement is unavailable.
 const emDash = '—';
@@ -38,12 +38,6 @@ String connectivityLabel(Connectivity connectivity) => switch (connectivity) {
   Connectivity.unknown => 'Unknown',
 };
 
-Color connectivityColor(Connectivity connectivity) => switch (connectivity) {
-  Connectivity.online => Tokens.running,
-  Connectivity.offline => Tokens.fault,
-  Connectivity.neverSeen || Connectivity.unknown => Tokens.warning,
-};
-
 IconData connectivityIcon(Connectivity connectivity) => switch (connectivity) {
   Connectivity.online => Icons.sensors,
   Connectivity.offline => Icons.sensors_off,
@@ -72,39 +66,39 @@ String eventLabel(EventType type) => switch (type) {
   EventType.other => 'Other event',
 };
 
-(IconData, Color) eventStyle(EventType type) => switch (type) {
-  EventType.pumpRunning => (Icons.play_circle_outline, Tokens.running),
-  EventType.pumpStopped => (Icons.stop_circle_outlined, Tokens.stopped),
-  EventType.modeChanged => (Icons.tune, Tokens.accent),
-  EventType.tripReported || EventType.faultReported => (
-    Icons.warning_amber_rounded,
-    Tokens.fault,
-  ),
-  EventType.faultCleared => (Icons.check_circle_outline, Tokens.running),
-  EventType.controllerConnected => (Icons.sensors, Tokens.running),
-  EventType.controllerDisconnected => (Icons.sensors_off, Tokens.offline),
-  EventType.other => (Icons.info_outline, Tokens.textSecondary),
+(IconData, Color) eventStyle(EventType type, Palette p) => switch (type) {
+  EventType.pumpRunning => (Icons.play_arrow_rounded, p.running),
+  EventType.pumpStopped => (Icons.stop_rounded, p.stopped),
+  EventType.modeChanged => (Icons.tune_rounded, p.accent),
+  EventType.tripReported ||
+  EventType.faultReported => (Icons.warning_amber_rounded, p.criticalText),
+  EventType.faultCleared => (Icons.check_rounded, p.running),
+  EventType.controllerConnected => (Icons.sensors_rounded, p.running),
+  EventType.controllerDisconnected => (Icons.sensors_off_rounded, p.warning),
+  EventType.other => (Icons.info_outline_rounded, p.textSecondary),
 };
+
+/// An event that opens a fault, as opposed to a normal change or a recovery.
+bool isFaultEvent(EventType type) =>
+    type == EventType.tripReported || type == EventType.faultReported;
 
 /// What an event says beyond its title, or null.
 String? eventDetail(EventRecord event) {
   final parts = [
     if (event.faultType != null) faultLabel(event.faultType!),
-    if (event.type == EventType.modeChanged)
-      '${sentenceCase(event.previousValue ?? 'unknown')} to '
-          '${sentenceCase(event.currentValue ?? 'unknown')}',
     if (event.late) 'received late',
   ];
   return parts.isEmpty ? null : parts.join(', ');
 }
 
-(IconData, Color) groupStyle(GroupType type) => switch (type) {
-  GroupType.hydrant => (Icons.fire_hydrant_alt_outlined, Tokens.hydrant),
-  GroupType.sprinkler => (Icons.shower_outlined, Tokens.sprinkler),
-  GroupType.terraceBooster => (Icons.roofing, Tokens.terrace),
-  GroupType.diesel => (Icons.local_gas_station_outlined, Tokens.diesel),
-  GroupType.other => (Icons.settings_input_component, Tokens.accent),
-};
+/// The reported state before and after, or null if the event has no such pair.
+(String, String)? eventChange(EventRecord event) {
+  final before = event.previousValue;
+  final after = event.currentValue;
+  if (before == null || after == null) return null;
+  String words(String value) => sentenceCase(value.replaceAll('_', ' '));
+  return (words(before), words(after));
+}
 
 /// "8.2 bar", or an em dash without a usable number.
 String formatValue(double? value, String unit) =>
@@ -127,8 +121,7 @@ class SiteClock {
   DateTime toSite(DateTime utc) => utc.toUtc().add(offset);
 
   /// The UTC moment at which a site-local calendar day begins.
-  DateTime startOfDay(DateTime day) =>
-      DateTime.utc(day.year, day.month, day.day).subtract(offset);
+  DateTime startOfDay(DateTime day) => DateTime.utc(day.year, day.month, day.day).subtract(offset);
 
   String format(DateTime? utc, [String pattern = 'd MMM yyyy, HH:mm:ss']) =>
       utc == null ? emDash : DateFormat(pattern).format(toSite(utc));

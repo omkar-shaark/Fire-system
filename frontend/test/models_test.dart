@@ -11,8 +11,14 @@ import 'support/fixtures.dart';
 void main() {
   test('enum names match the API spelling', () {
     expect(wireName(FaultType.invalidSensorReading), 'INVALID_SENSOR_READING');
-    expect(readEnum(GroupType.values, 'TERRACE_BOOSTER', GroupType.other), GroupType.terraceBooster);
-    expect(readEnum(Connectivity.values, 'SOMETHING_NEW', Connectivity.unknown), Connectivity.unknown);
+    expect(
+      readEnum(GroupType.values, 'TERRACE_BOOSTER', GroupType.other),
+      GroupType.terraceBooster,
+    );
+    expect(
+      readEnum(Connectivity.values, 'SOMETHING_NEW', Connectivity.unknown),
+      Connectivity.unknown,
+    );
   });
 
   test('missing equipment properties are unknown, never stopped or healthy', () {
@@ -55,12 +61,8 @@ void main() {
   });
 
   test('chart lines break where data is missing', () {
-    TrendPoint at(int minute) => TrendPoint(
-      time: DateTime.utc(2026, 1, 1, 0, minute),
-      average: 8,
-      min: 8,
-      max: 8,
-    );
+    TrendPoint at(int minute) =>
+        TrendPoint(time: DateTime.utc(2026, 1, 1, 0, minute), average: 8, min: 8, max: 8);
     final spots = spotsWithGaps(
       [at(0), at(5), at(20)],
       const Duration(minutes: 5),
@@ -73,5 +75,11 @@ void main() {
     expect(niceInterval(0.23), closeTo(0.5, 1e-9));
     expect(niceInterval(3), 5);
     expect(niceInterval(10), 10);
+  });
+
+  test('time labels are whole hours or days apart', () {
+    expect(timeInterval(95), 120);
+    expect(timeInterval(1440), 1440);
+    expect(timeInterval(3000), 3 * 1440);
   });
 }

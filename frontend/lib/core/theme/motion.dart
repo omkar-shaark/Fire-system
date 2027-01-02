@@ -1,12 +1,17 @@
 import 'package:flutter/widgets.dart';
 
-/// Only two things move: the symbol of equipment that reports running, and
-/// screens that answer a tap.
+/// Movement either answers a person or reports real running feedback.
 abstract final class Motion {
+  /// Hover, selection, page changes.
   static const quick = Duration(milliseconds: 180);
 
-  /// One turn of the running symbol.
-  static const turn = Duration(seconds: 2);
+  /// Sidebar, side panel and changing readings.
+  static const settle = Duration(milliseconds: 260);
+
+  /// One turn of an impeller.
+  static const turn = Duration(milliseconds: 1600);
+
+  static const curve = Curves.easeOutCubic;
 
   /// True when the user's system asks for less movement.
   static bool reduced(BuildContext context) => MediaQuery.disableAnimationsOf(context);

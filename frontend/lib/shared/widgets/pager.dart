@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/tokens.dart';
+import '../../core/theme/palette.dart';
 
 class Pager extends StatelessWidget {
   const Pager({
@@ -25,7 +25,7 @@ class Pager extends StatelessWidget {
       children: [
         Text(
           total == 0 ? '0 records' : '$first–$last of $total',
-          style: const TextStyle(color: Tokens.textSecondary, fontSize: 14),
+          style: TextStyle(color: context.palette.textSecondary, fontSize: 14),
         ),
         const SizedBox(width: 8),
         IconButton(

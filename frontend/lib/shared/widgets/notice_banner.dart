@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/tokens.dart';
+import '../../core/theme/palette.dart';
 
 /// A full-width strip for conditions that affect the whole page.
 class NoticeBanner extends StatelessWidget {
@@ -22,9 +22,9 @@ class NoticeBanner extends StatelessWidget {
     liveRegion: true,
     child: Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.10), Tokens.surface),
+        color: Color.alphaBlend(color.withValues(alpha: 0.10), context.palette.surface),
         border: Border(bottom: BorderSide(color: color.withValues(alpha: 0.35))),
       ),
       child: Row(

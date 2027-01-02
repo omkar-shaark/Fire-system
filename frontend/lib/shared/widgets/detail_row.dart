@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/tokens.dart';
+import '../../core/theme/palette.dart';
 
 /// A label with its value, separated from the next by a thin line.
 class DetailRow extends StatelessWidget {
@@ -12,24 +12,20 @@ class DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 9),
-    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Tokens.border))),
+    padding: const EdgeInsets.symmetric(vertical: 11),
+    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.palette.border))),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Text(
             label,
-            style: TextStyle(color: color ?? Tokens.textSecondary, fontSize: 14.5),
+            style: TextStyle(color: color ?? context.palette.textSecondary, fontSize: 15),
           ),
         ),
         const SizedBox(width: 12),
         Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14.5),
-          ),
+          child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15)),
         ),
       ],
     ),

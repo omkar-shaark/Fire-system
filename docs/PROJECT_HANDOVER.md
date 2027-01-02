@@ -2,7 +2,7 @@
 
 ## State
 
-The backend, database, simulator and live updates work and are tested. The Flutter interface was redesigned after its first run; the redesign has not yet been compiled. Deployment files are written but have not been run. Details are in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
+The backend, database, simulator and live updates work and are tested. The Flutter interface is a responsive dashboard with dark and light themes that compiles, passes its tests and has been viewed in Chrome. Deployment files are written but have not been run. Details are in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
 
 **It is not ready for client use.**
 
@@ -20,8 +20,9 @@ The backend, database, simulator and live updates work and are tested. The Flutt
 - The project sits at the repository root instead of in a nested `SAARK_FIRE` folder.
 - Sign-in is backend-managed, because no Firebase configuration was available.
 - Communication loss counts in the total and appears above the groups, not inside one.
-- The interface is phone-only, light and plain, at the project owner's request. On wider screens it shows at phone width. The original specification asked for a dark, responsive desktop dashboard.
-- Home opens with one overall status. It is green only while the controller is reporting and no fault is open.
+- The interface follows the original specification: a responsive dashboard, dark by default with a light theme. It has a collapsible sidebar on desktops, an icon rail on tablets and a bottom bar on phones. It replaced a light, phone-only version on 1 January 2027.
+- Normal conditions look quiet. Solid red and amber are reserved for faults and lost contact.
+- The dashboard opens with one overall status, which names open faults. It is green only while the controller is reporting and no fault is open.
 - A symbol turns only while valid running feedback is arriving.
 - Pressure limits are off until a limit and its approver are both recorded.
 
