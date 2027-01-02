@@ -1,20 +1,27 @@
 # What the app needs from the backend
 
-Three routes, JSON, over HTTPS. If yours differ, only `lib/api.dart` and `lib/models.dart` need to change.
+Three routes, JSON, over HTTPS. If yours differ, only `lib/core/api.dart` and `lib/core/models.dart` need to change.
 
 ## 1. Sign in
 
 `POST /api/v1/auth/login`
 
 ```json
-{ "userId": "client1", "password": "..." }
+{ "userId": "greenpark", "password": "..." }
 ```
 
 - `200`: `{ "accessToken": "..." }`. Make it long-lived (30 days or more), because there is no refresh step.
 - `401`: wrong user ID or password.
 - `429`: too many attempts.
 
-Accounts live only on the server. SAARK creates them and gives the customer the user ID and password.
+### Customer accounts
+
+Accounts live only on the server. SAARK creates one for each customer and gives them the user ID and password.
+
+- **User ID:** based on the customer's name, such as `greenpark`. Never `demo`, `test` or `admin`.
+- **Password:** a different random one for each customer, stored only as a hash.
+- **Site name:** the customer's own building name. The app shows it on every screen as `siteName`.
+- **Data:** only that customer's own panel.
 
 ## 2. Panel status
 
@@ -24,7 +31,7 @@ The app asks every 3 seconds while it is on screen, and not at all in the backgr
 
 ```json
 {
-  "siteName": "Mumbai site",
+  "siteName": "Green Park Towers",
   "online": true,
   "updatedAt": "2027-01-02T10:43:05Z",
   "systems": [
@@ -48,6 +55,7 @@ The app asks every 3 seconds while it is on screen, and not at all in the backgr
 
 | Field | Rule |
 | --- | --- |
+| `siteName` | The customer's building name, exactly as they should see it |
 | `online` | Required. `false` once the fire panel has stopped reporting to the server |
 | `updatedAt` | When the fire panel last reported, in UTC. Not the time of the request |
 | `systems`, `faults` | Required, in display order. Send `[]` when empty |

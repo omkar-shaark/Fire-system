@@ -21,7 +21,7 @@ Double-click `..\scripts\run-sample.cmd`, or:
 flutter run -d chrome -t lib/dev/main_sample.dart
 ```
 
-Sign in with `demo` / `demo1234`. Make the window narrow to see the mobile interface. Add `--dart-define=SCENE=standby`, `fault` or `offline` for the other states.
+Sign in with `saark` / `saark2027`, or choose your own with `--dart-define=SAMPLE_USER=...` and `--dart-define=SAMPLE_PASSWORD=...`. This login opens sample data only. Never reuse it for a real account. Make the window narrow to see the mobile interface. Add `--dart-define=SCENE=standby`, `fault` or `offline` for the other states.
 
 Everything in `lib/dev/` is for development only. `lib/main.dart` never imports it, so a real build contains no sample data or sample login.
 

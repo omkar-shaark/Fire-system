@@ -9,8 +9,11 @@ enum SampleScene { running, standby, fault, offline }
 /// tests. lib/main.dart never imports it, so it is not part of a real build.
 class SamplePanelApi implements PanelApi {
   /// Real accounts live on the server, never in the app.
-  static const userId = 'demo';
-  static const password = 'demo1234';
+  static const userId = String.fromEnvironment('SAMPLE_USER', defaultValue: 'saark');
+  static const password = String.fromEnvironment(
+    'SAMPLE_PASSWORD',
+    defaultValue: 'saark2027',
+  );
 
   SamplePanelApi([this.scene = SampleScene.running]);
 
@@ -20,7 +23,7 @@ class SamplePanelApi implements PanelApi {
   @override
   Future<String> signIn(String id, String secret) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (id.toLowerCase() != userId || secret != password) {
+    if (id.toLowerCase() != userId.toLowerCase() || secret != password) {
       throw const ApiException('The user ID or password is incorrect.');
     }
     return 'sample';

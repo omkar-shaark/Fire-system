@@ -73,7 +73,7 @@ void main() {
     await settle(tester);
     expect(find.text('Enter your user ID and password.'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).first, 'demo');
+    await tester.enterText(find.byType(TextField).first, SamplePanelApi.userId);
     await tester.enterText(find.byType(TextField).last, 'wrong');
     await tester.tap(find.text('Sign in'));
     await settle(tester);
@@ -107,7 +107,7 @@ void main() {
         final api = SamplePanelApi();
         for (final scene in SampleScene.values) {
           api.scene = scene;
-          await open(tester, api, MemoryStore('demo'), size: size, textScale: textScale);
+          await open(tester, api, MemoryStore('sample'), size: size, textScale: textScale);
           expect(find.textContaining('NaN'), findsNothing);
           await close(tester);
         }
@@ -121,12 +121,12 @@ void main() {
   testWidgets('phone and computer each get their own interface', (tester) async {
     await open(tester, SamplePanelApi(), MemoryStore());
     expect(find.byType(MobileLogin), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'demo');
+    await tester.enterText(find.byType(TextField).first, SamplePanelApi.userId);
 
     tester.view.physicalSize = const Size(1440, 900);
     await settle(tester);
     expect(find.byType(DesktopLogin), findsOneWidget);
-    expect(find.text('demo'), findsOneWidget, reason: 'typing survives a resize');
+    expect(find.text(SamplePanelApi.userId), findsOneWidget, reason: 'typing survives a resize');
 
     await tester.enterText(find.byType(TextField).last, SamplePanelApi.password);
     await tester.tap(find.text('Sign in'));
@@ -159,7 +159,7 @@ void main() {
 
   testWidgets('shows a trip, an off mode and a missing reading', (tester) async {
     final api = SamplePanelApi()..scene = SampleScene.fault;
-    await open(tester, api, MemoryStore('demo'), size: const Size(390, 2000));
+    await open(tester, api, MemoryStore('sample'), size: const Size(390, 2000));
     for (final text in [
       '1 active fault',
       'Sprinkler pump tripped',
@@ -174,7 +174,7 @@ void main() {
 
   testWidgets('an offline panel never shows pumps as stopped', (tester) async {
     final api = SamplePanelApi()..scene = SampleScene.offline;
-    await open(tester, api, MemoryStore('demo'), size: const Size(390, 2000));
+    await open(tester, api, MemoryStore('sample'), size: const Size(390, 2000));
     expect(find.text('Fire panel offline'), findsOneWidget);
     expect(find.text('Unknown'), findsNWidgets(6));
     expect(find.text('Stopped'), findsNothing);
@@ -191,7 +191,7 @@ void main() {
   });
 
   testWidgets('signs out after confirmation', (tester) async {
-    final store = MemoryStore('demo');
+    final store = MemoryStore('sample');
     await open(tester, SamplePanelApi(), store);
     await tester.tap(find.byTooltip('Sign out'));
     await settle(tester);
