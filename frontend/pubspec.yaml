@@ -1,0 +1,30 @@
+name: saark_fire
+description: SAARK Fire - live fire pump status on your phone.
+publish_to: none
+version: 2.0.0+1
+
+environment:
+  sdk: ">=3.7.0 <4.0.0"
+  flutter: ">=3.29.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  http: ^1.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ">=5.0.0 <7.0.0"
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Barlow
+      fonts:
+        - asset: assets/fonts/Barlow-400.ttf
+        - asset: assets/fonts/Barlow-500.ttf
+          weight: 500
+        - asset: assets/fonts/Barlow-600.ttf
+          weight: 600
